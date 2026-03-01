@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MotoRescue Pro | Admin & Socorro</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root { --emergency: #e11d48; --dark: #0f172a; --gold: #f59e0b; --light: #f8fafc; }
+        body { font-family: -apple-system, sans-serif; background: var(--light); margin: 0; padding: 0; }
+        .screen { display: none; min-height: 100vh; padding: 20px; box-sizing: border-box; }
+        .active { display: block; }
+        .card { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        input, select { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ddd; border-radius: 10px; box-sizing: border-box; }
+        .btn { width: 100%; padding: 16px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; }
+        .btn-primary { background: var(--dark); color: white; }
+        #map { height: 250px; width: 100%; border-radius: 15px; margin-bottom: 15px; z-index: 1; }
+        .service-btn { background: white; padding: 12px; border-radius: 15px; border: 2px solid #eee; display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 8px; }
+        .admin-badge { background: var(--gold); color: black; font-size: 0.6rem; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="scr-reg" class="screen active">
+    <div style="text-align: center; padding: 20px;"><h1>🚨 MotoRescue</h1></div>
+    <div class="card">
+        <input type="text" id="name" placeholder="Seu Nome">
+        <input type="text" id="bike" placeholder="Sua Moto">
+        <input type="text" id="plate" placeholder="Placa" style="text-transform: uppercase;">
+        <button class="btn btn-primary" onclick="salvarECaminhar()">Entrar no App</button>
+        <p onclick="irParaAdmin()" style="text-align: center; font-size: 0.7rem; color: #94a3b8; margin-top: 20px;">Acesso Administrativo</p>
+    </div>
+</div>
+
+<div id="scr-dash" class="screen">
+    <div id="map"></div>
+    <div class="service-list">
+        <div class="service-btn" onclick="enviarWhatsApp('Guincho', '80')"><span>🚛 Guincho</span> <span style="color:var(--emergency)">R$ 80+</span></div>
+        <div class="service-btn" onclick="enviarWhatsApp('Pneu', '60')"><span>🛞 Pneu</span> <span style="color:var(--emergency)">R$ 60</span></div>
+        <div class="service-btn" onclick="enviarWhatsApp('Gasolina', '50')"><span>⛽ Pane Seca</span> <span style="color:var(--emergency)">R$ 50</span></div>
+    </div>
+    <div class="card" style="background: #f1f5f9; padding: 10px;">
+        <small>PARCEIROS PRÓXIMOS:</small>
+        <div id="parceiros-lista" style="font-size: 0.8rem; margin-top: 5px;">Nenhum parceiro cadastrado.</div>
+    </div>
+</div>
+
+<div id="scr-admin" class="screen">
+    <button onclick="showScreen('scr-reg')" style="background:none; border:none; color:var(--dark)">← Voltar</button>
+    <h2>Painel do Proprietário</h2>
+    <div class="card">
+        <input type="password" id="admin-pass" placeholder="Senha Administrativa">
+        <hr>
+        <h4>Cadastrar Novo Parceiro</h4>
+        <input type="text" id="p-nome" placeholder="Nome da Oficina/Posto">
+        <select id="p-tipo">
+            <option value="🛠️ Oficina">Oficina</option>
+            <option value="🛞 Borracharia">Borracharia</option>
+            <option value="⛽ Posto">Posto</option>
+        </select>
+        <input type="text" id="p-coords" placeholder="Coordenadas (Lat, Lng)">
+        <button class="btn btn-primary" onclick="cadastrarParceiro()">Salvar Parceiro</button>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+    const MEU_TEL = "5511999999999"; 
+    let map, marker;
+    let coords = { lat: -23.55, lng: -46.63 };
+    let user = {};
+    let parceiros = [];
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function salvarECaminhar() {
+        user = { 
+            n: document.getElementById('name').value, 
+            m: document.getElementById('bike').value, 
+            p: document.getElementById('plate').value 
+        };
+        if(!user.n) return alert("Preencha o nome");
+        showScreen('scr-dash');
+        initMap();
+    }
+
+    function initMap() {
+        if(map) return;
+        map = L.map('map').setView([coords.lat, coords.lng], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+        
+        navigator.geolocation.getCurrentPosition(p => {
+            coords.lat = p.coords.latitude;
+            coords.lng = p.coords.longitude;
+            map.setView([coords.lat, coords.lng]);
+            marker = L.marker([coords.lat, coords.lng]).addTo(map).bindPopup("Sua Moto").openPopup();
+        });
+    }
+
+    function irParaAdmin() {
+        showScreen('scr-admin');
+    }
+
+    function cadastrarParceiro() {
+        if(document.getElementById('admin-pass').value !== "1234") return alert("Senha incorreta!");
+        
+        const p = {
+            nome: document.getElementById('p-nome').value,
+            tipo: document.getElementById('p-tipo').value,
+            pos: document.getElementById('p-coords').value.split(',')
+        };
+
+        parceiros.push(p);
+        alert("Parceiro cadastrado!");
+        atualizarListaParceiros();
+    }
+
+    function atualizarListaParceiros() {
+        const lista = document.getElementById('parceiros-lista');
+        lista.innerHTML = "";
+        parceiros.forEach(item => {
+            lista.innerHTML += `<div><span class="admin-badge">VIP</span> ${item.tipo} - ${item.nome}</div>`;
+            // Adiciona no mapa
+            L.marker([item.pos[0], item.pos[1]], {icon: L.divIcon({html: '⭐', className: 'star-icon'})}).addTo(map).bindPopup(item.nome);
+        });
+    }
+
+    function enviarWhatsApp(tipo, valor) {
+        const mapLink = `https://www.google.com/maps?q=${coords.lat},${coords.lng}`;
+        const msg = `*SOLICITAÇÃO DE SOCORRO*\n*Serviço:* ${tipo}\n*Cliente:* ${user.n}\n*Moto:* ${user.m}\n*Placa:* ${user.p}\n\n📍 Localização: ${mapLink}`;
+        window.open(`https://wa.me/${MEU_TEL}?text=${encodeURIComponent(msg)}`);
+    }
+</script>
+</body>
+</html>
